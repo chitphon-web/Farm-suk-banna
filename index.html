@@ -60,8 +60,8 @@ if(!window.THREE){$('txt').textContent='โหลดระบบ 3D ไม่ส
 const R=new THREE.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,1.7));R.outputEncoding=THREE.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.14;
 document.body.prepend(R.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc6e8);scene.fog=new THREE.Fog(0xb8cbd0,68,245);
-const cam=new THREE.PerspectiveCamera(60,1,.1,300);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc6e8);scene.fog=new THREE.Fog(0xb8cbd0,620,1750);
+const cam=new THREE.PerspectiveCamera(60,1,.1,2600);
 let view=0,userFov=0;
 try{userFov=+localStorage.getItem('thai-tractor-fov')||0}catch(e){}
 function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=userFov||(view===0?(cam.aspect<1?90:68):(cam.aspect<1?75:58));$('fov').value=cam.fov;$('fovv').textContent=cam.fov+'°';cam.near=.05;cam.updateProjectionMatrix()}
@@ -362,7 +362,7 @@ function newField(){
 }
 let plowed=0;
 function heightAt(x,z){const out=Math.max(Math.abs(x),Math.abs(z))-HALF;
- if(out>0){const e=heightIn(x,z),k=Math.min(1,out/3);return e+(-.46-e)*k}return heightIn(x,z)}
+ if(out>0){const e=heightIn(x,z),k=Math.min(1,out/3),edge=e+(-.46-e)*k;return out<3?edge:outerHeight(x,z)}return heightIn(x,z)}
 function heightIn(x,z){const gx=Math.max(0,Math.min(N-.0001,(x+HALF)/D)),gz=Math.max(0,Math.min(N-.0001,(z+HALF)/D)),ix=gx|0,iz=gz|0,fx=gx-ix,fz=gz-iz,i=iz*V+ix,a=P.array,
  h10=a[i*3+4],h01=a[(i+V)*3+1];
  if(fx+fz<=1){const h00=a[i*3+1];return h00+(h10-h00)*fx+(h01-h00)*fz}const h11=a[(i+V+1)*3+1];return h11+(h01-h11)*(1-fx)+(h10-h11)*(1-fz)}
@@ -401,7 +401,7 @@ function range(r0,r1,hi,seed,green,haze){const A=300,B=16,pos3=[],colr=[],idx=[]
  for(let j=0;j<B;j++)for(let i=0;i<A;i++){const q=j*(A+1)+i;idx.push(q,q+1,q+A+1,q+1,q+A+2,q+A+1)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos3,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colr,3));g.setIndex(idx);
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false}));m.frustumCulled=false;scene.add(m)}
-range(118,145,13,3,0x355a2c,.22);range(140,168,25,11,0x3a5f4a,.48);range(160,188,36,23,0x49677a,.64);
+range(790,850,35,3,0x355a2c,.22);range(850,920,58,11,0x3a5f4a,.48);range(920,990,82,23,0x49677a,.64);
 
 // ---------- บ้านนาไทยเชิงเขา: บ้านไม้ยกพื้น โรงนา รั้ว และทางดิน ----------
 {
@@ -492,9 +492,74 @@ range(118,145,13,3,0x355a2c,.22);range(140,168,25,11,0x3a5f4a,.48);range(160,188
  }
  grass.castShadow=true;scene.add(grass);
 }
-// ทุ่งนารอบแปลง
+// ---------- แผนที่ชนบทขนาด 2 x 2 กิโลเมตร ----------
+// เขตแปลงไถเดิม 60 x 60 เมตรยังคงกริดละเอียดไว้ ส่วนภูมิประเทศรอบนอกใช้ LOD 240 x 240
+// เพื่อให้พื้นที่กว้างและขับรถได้โดยไม่ทำให้ระบบดิน/น้ำในแปลงหลักหนักเกินไป
+const MAP_SIZE=2000,MAP_HALF=MAP_SIZE/2,MAP_SEG=240;
+const smoothStep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+function outerHeight(x,z){
+ const d=Math.max(Math.abs(x),Math.abs(z)),blend=smoothStep(65,190,d);
+ const rolling=(fbm(x*.0028+41,z*.0028-17)-.48)*13+(fbm(x*.009+7,z*.009+23)-.5)*3.2;
+ const hill=(cx,cz,rx,rz,h)=>h*Math.exp(-(((x-cx)/rx)**2+((z-cz)/rz)**2)*1.35);
+ const ridges=hill(390,260,230,180,42)+hill(-440,-330,260,210,58)+hill(690,-420,210,260,34)+hill(-650,570,240,220,48);
+ const valley=-hill(120,-430,250,170,9)-hill(-250,430,240,190,7);
+ return -.46+blend*(rolling+ridges+valley);
+}
+const mapGeo=new THREE.PlaneGeometry(MAP_SIZE,MAP_SIZE,MAP_SEG,MAP_SEG);mapGeo.rotateX(-Math.PI/2);
+const mapPos=mapGeo.attributes.position,mapColors=new Float32Array(mapPos.count*3),mapColor=new THREE.Color();
+for(let i=0;i<mapPos.count;i++){
+ const x=mapPos.getX(i),z=mapPos.getZ(i),y=outerHeight(x,z);mapPos.setY(i,y);
+ const slope=Math.hypot(outerHeight(x+3,z)-outerHeight(x-3,z),outerHeight(x,z+3)-outerHeight(x,z-3))/6;
+ const n=fbm(x*.018,z*.018),rock=smoothStep(.22,.52,slope);
+ mapColor.setRGB((.20+n*.09)*(1-rock)+.34*rock,(.31+n*.12)*(1-rock)+.30*rock,(.12+n*.055)*(1-rock)+.22*rock);
+ mapColors[i*3]=mapColor.r;mapColors[i*3+1]=mapColor.g;mapColors[i*3+2]=mapColor.b;
+}
+mapGeo.setAttribute('color',new THREE.BufferAttribute(mapColors,3));mapGeo.computeVertexNormals();
+const mapGround=new THREE.Mesh(mapGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));mapGround.receiveShadow=true;mapGround.castShadow=false;scene.add(mapGround);
 const soilTex=noiseTex(3);
-mesh(new THREE.PlaneGeometry(390,390).rotateX(-Math.PI/2),mat(0x77704a,{map:noiseTex(90)}),0,-.56,0).castShadow=false;
+// เส้นทางดินลูกรัง: จากบ้าน ผ่านทุ่งนา วนเชิงเขาและกลับบ้าน มีทางแยกขึ้นเนิน
+const routeA=[ [19,5],[34,30],[65,58],[110,82],[170,115],[245,155],[330,190],[420,215],[510,180],[600,125],[700,95],[790,145],[860,260],[875,390],[820,520],[710,625],[570,690],[420,670],[300,590],[205,475],[130,345],[85,220],[58,105],[39,-31] ];
+const routeB=[[245,155],[285,235],[330,330],[390,425],[475,510],[560,555],[640,530],[700,455],[735,350],[700,260],[600,205]];
+function makeDirtRoad(points,width,seed){
+ const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,outerHeight(x,z)+.16,z)),false,'catmullrom',.18);
+ const samples=curve.getPoints(Math.max(180,points.length*28)),verts=[],uv=[],idx=[];
+ for(let i=0;i<samples.length;i++){
+  const q=samples[i],prev=samples[Math.max(0,i-1)],next=samples[Math.min(samples.length-1,i+1)],dx=next.x-prev.x,dz=next.z-prev.z,L=Math.hypot(dx,dz)||1,nx=-dz/L,nz=dx/L;
+  for(let side of[-1,1]){const x=q.x+nx*width*.5*side,z=q.z+nz*width*.5*side;verts.push(x,outerHeight(x,z)+.22,z);uv.push(i/(samples.length-1),side*.5+.5)}
+  if(i<samples.length-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ const road=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:seed,roughness:1,side:THREE.DoubleSide}));road.receiveShadow=true;scene.add(road);
+ // ผิวถนนเป็นแถบกว้างตามแนวโค้ง ไม่ใช้ทรงท่อเพื่อไม่ให้ถนนนูนเกินจริง
+ return curve;
+}
+const mainRoad=makeDirtRoad(routeA,7.5,0x806044),hillRoad=makeDirtRoad(routeB,5.2,0x92704c);
+// ป่าทึบเป็นกลุ่มไม้หลายระดับบนที่ราบและไหล่เขา ไม่วางทับถนนหรือพื้นที่ทำงานรอบบ้าน
+const forestTrunkGeo=new THREE.CylinderGeometry(.28,.48,1,7),forestCrownGeo=new THREE.IcosahedronGeometry(1,1);
+const forestTrunks=new THREE.InstancedMesh(forestTrunkGeo,mat(0x59402b,{roughness:1}),5200);
+const forestCrowns=new THREE.InstancedMesh(forestCrownGeo,new THREE.MeshStandardMaterial({color:0x416b32,roughness:1,flatShading:true}),5200);
+const forestObj=new THREE.Object3D(),roadSamples=[...mainRoad.getPoints(500),...hillRoad.getPoints(240)];
+function nearRoad(x,z,dist){for(let j=0;j<roadSamples.length;j+=3){const q=roadSamples[j];if((x-q.x)**2+(z-q.z)**2<dist*dist)return true}return false}
+let treeCount=0,tries=0;
+while(treeCount<5200&&tries<60000){tries++;const x=(hash(tries,71)-.5)*1880,z=(hash(tries,93)-.5)*1880;
+ if(Math.hypot(x,z)<95||nearRoad(x,z,13))continue;
+ const y=outerHeight(x,z),s=2.8+hash(tries,17)*5.5,shade=.78+hash(tries,31)*.35;
+ forestObj.position.set(x,y+s*.58,z);forestObj.scale.set(.55+s*.055,s*1.15,.55+s*.055);forestObj.rotation.set(0,hash(tries,41)*6.28,0);forestObj.updateMatrix();forestTrunks.setMatrixAt(treeCount,forestObj.matrix);
+ forestObj.position.y=y+s*1.35;forestObj.scale.set(s*.68,s*.62,s*.72);forestObj.rotation.set(hash(tries,51)*.3,hash(tries,61)*6.28,hash(tries,81)*.25);forestObj.updateMatrix();forestCrowns.setMatrixAt(treeCount,forestObj.matrix);
+ const green=new THREE.Color().setHSL(.25+hash(tries,22)*.055,.38+hash(tries,25)*.18,.22+hash(tries,29)*.12);forestCrowns.setColorAt(treeCount,green);treeCount++;
+}
+forestTrunks.count=forestCrowns.count=treeCount;forestTrunks.castShadow=true;forestCrowns.castShadow=true;forestCrowns.receiveShadow=true;scene.add(forestTrunks,forestCrowns);
+// หญ้าหนาตามที่โล่งและเชิงเขา ใช้ instancing เพื่อรองรับมือถือ
+const meadowGeo=new THREE.ConeGeometry(.095,.72,4);meadowGeo.translate(0,.34,0);
+const meadow=new THREE.InstancedMesh(meadowGeo,new THREE.MeshStandardMaterial({color:0x6c963d,roughness:1,vertexColors:true}),42000),grassObj=new THREE.Object3D();
+let grassCount=0;for(let i=0;i<42000;i++){
+ const x=(hash(i,111)-.5)*1900,z=(hash(i,117)-.5)*1900;
+ if(Math.hypot(x,z)<72||nearRoad(x,z,5.5)||hash(i,119)<.12)continue;
+ const y=outerHeight(x,z),s=.55+hash(i,121)*1.45;grassObj.position.set(x,y+s*.28,z);grassObj.scale.set(.55+hash(i,123)*.6,s,.55+hash(i,127)*.6);grassObj.rotation.set((hash(i,129)-.5)*.25,hash(i,131)*6.28,(hash(i,133)-.5)*.25);grassObj.updateMatrix();meadow.setMatrixAt(grassCount,grassObj.matrix);
+ meadow.setColorAt(grassCount,new THREE.Color().setHSL(.22+hash(i,137)*.07,.42+hash(i,139)*.22,.24+hash(i,141)*.16));grassCount++;
+}
+meadow.count=grassCount;meadow.receiveShadow=true;scene.add(meadow);
+// เส้นทางเดินเล็กจากบ้านไปยังแปลงนาและจุดชมเนิน
 const W=11,dm=new THREE.Object3D();
 function many(g,m,list){const o=new THREE.InstancedMesh(g,m,list.length);list.forEach((q,i)=>{dm.position.set(q[0],q[1],q[2]);dm.rotation.set(q[6]||0,q[4]||0,q[7]||0,'YXZ');const k=q[3]||1;dm.scale.set(k,k*(q[8]||1),k);dm.updateMatrix();o.setMatrixAt(i,dm.matrix);if(q[5]!==undefined)o.setColorAt(i,new THREE.Color(q[5]))});o.frustumCulled=false;scene.add(o);return o}
 {const plots=[],rice=[],pond=[],tones=[0x6d9c30,0x85ad38,0x55862c,0xb9a844,0xcdb456,0x8b7048,0x5f9634];
