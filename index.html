@@ -58,17 +58,17 @@ button{font:700 15px system-ui,sans-serif;padding:13px 16px;border:0;border-radi
 const $=i=>document.getElementById(i);
 if(!window.THREE){$('txt').textContent='โหลดระบบ 3D ไม่สำเร็จ ลองรีเฟรชหน้า';throw new Error('no three')}
 const R=new THREE.WebGLRenderer({antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,1.75));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.setPixelRatio(Math.min(devicePixelRatio,1.6));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
 document.body.prepend(R.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc6e8);scene.fog=new THREE.Fog(0xc9d8dc,55,230);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc6e8);scene.fog=new THREE.Fog(0xb8cbd0,68,245);
 const cam=new THREE.PerspectiveCamera(60,1,.1,300);
 let view=0,userFov=0;
 try{userFov=+localStorage.getItem('thai-tractor-fov')||0}catch(e){}
 function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=userFov||(view===0?(cam.aspect<1?90:68):(cam.aspect<1?75:58));$('fov').value=cam.fov;$('fovv').textContent=cam.fov+'°';cam.near=.05;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 $('fov').oninput=e=>{userFov=+e.target.value;resize();try{localStorage.setItem('thai-tractor-fov',userFov)}catch(_){}};
-scene.add(new THREE.HemisphereLight(0xcfe4ff,0x5e4628,.66));
-const sun=new THREE.DirectionalLight(0xffdda6,1.28);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.025;sun.shadow.radius=2.5;
+scene.add(new THREE.HemisphereLight(0xd9ebff,0x51402b,.82));
+const sun=new THREE.DirectionalLight(0xffe1b5,1.48);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.025;sun.shadow.radius=2.5;
 Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:60});scene.add(sun,sun.target);
 
 function noiseTex(rep){const n=512,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),r=Math.random;
@@ -402,6 +402,96 @@ function range(r0,r1,hi,seed,green,haze){const A=300,B=16,pos3=[],colr=[],idx=[]
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos3,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colr,3));g.setIndex(idx);
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false}));m.frustumCulled=false;scene.add(m)}
 range(118,145,13,3,0x355a2c,.22);range(140,168,25,11,0x3a5f4a,.48);range(160,188,36,23,0x49677a,.64);
+
+// ---------- บ้านนาไทยเชิงเขา: บ้านไม้ยกพื้น โรงนา รั้ว และทางดิน ----------
+{
+ const wood=mat(0x765039,{roughness:.94}),woodLight=mat(0x9a6b43,{roughness:.9}),
+       woodDark=mat(0x493326,{roughness:1}),roof=mat(0x4b3830,{roughness:.82}),
+       roofEdge=mat(0x6a4a37,{roughness:.9}),leafDark=mat(0x31552b,{roughness:1}),
+       leafMid=mat(0x527b36,{roughness:1}),stone=mat(0x777568,{roughness:1});
+ const house=new THREE.Group();scene.add(house);house.position.set(39,-.48,-31);house.rotation.y=-.22;
+ // ใต้ถุนและเสาไม้
+ for(let x of[-2.8,2.8])for(let z of[-2,2]){
+   mesh(new THREE.CylinderGeometry(.13,.17,2.05,8),woodDark,x,.95,z,house);
+   mesh(new THREE.BoxGeometry(.32,.16,.32),woodLight,x,1.88,z,house);
+ }
+ mesh(new THREE.BoxGeometry(6.2,.22,4.8),woodDark,0,2.02,0,house);
+ // ผนังไม้แนวนอนและช่องหน้าต่าง
+ for(let y=2.2;y<4.15;y+=.22){
+   mesh(new THREE.BoxGeometry(5.7,.18,.12),woodLight,0,y,-2.28,house);
+   mesh(new THREE.BoxGeometry(5.7,.18,.12),wood,0,y,2.28,house);
+   mesh(new THREE.BoxGeometry(.12,.18,4.5),woodLight,-2.83,y,0,house);
+   mesh(new THREE.BoxGeometry(.12,.18,4.5),wood,-0.9,y,0,house);
+   mesh(new THREE.BoxGeometry(.12,.18,4.5),wood,2.83,y,0,house);
+ }
+ // ช่องหน้าต่างดำและกรอบไม้
+ for(let x of[-1.8,1.8]){
+   mesh(new THREE.BoxGeometry(.95,.82,.08),woodDark,x,3.42,-2.36,house);
+   mesh(new THREE.BoxGeometry(.12,.95,.1),woodLight,x,3.42,-2.43,house);
+   mesh(new THREE.BoxGeometry(1.08,.12,.1),woodLight,x,3.42,-2.43,house);
+ }
+ // ประตูและบันไดขึ้นบ้าน
+ mesh(new THREE.BoxGeometry(.9,1.55,.1),woodDark,0,2.92,-2.36,house);
+ for(let j=0;j<4;j++)mesh(new THREE.BoxGeometry(1.15,.16,.42),woodLight,0,.48+j*.38,-3.05-j*.4,house);
+ // หลังคาจั่วสองด้าน
+ const roofA=mesh(new THREE.BoxGeometry(3.35,.16,5.7),roof,-1.48,4.65,0,house);roofA.rotation.z=-.48;
+ const roofB=mesh(new THREE.BoxGeometry(3.35,.16,5.7),roof,1.48,4.65,0,house);roofB.rotation.z=.48;
+ mesh(new THREE.BoxGeometry(.18,.2,5.85),roofEdge,0,5.42,0,house);
+ // ชายคาและเสาระเบียง
+ for(let x of[-3,3])mesh(new THREE.BoxGeometry(.12,.12,5.4),roofEdge,x,4.03,0,house);
+ // โรงนาเล็กด้านข้าง
+ const barn=new THREE.Group();scene.add(barn);barn.position.set(31,-.48,-39);barn.rotation.y=.18;
+ mesh(new THREE.BoxGeometry(4.2,2.8,3.8),wood,0,1.45,0,barn);
+ for(let y=.25;y<2.7;y+=.25)mesh(new THREE.BoxGeometry(4.25,.16,3.85),woodLight,0,y,0,barn);
+ const ba=mesh(new THREE.BoxGeometry(2.35,.14,4.7),roof,-1.05,3.05,0,barn);ba.rotation.z=-.42;
+ const bb=mesh(new THREE.BoxGeometry(2.35,.14,4.7),roof,1.05,3.05,0,barn);bb.rotation.z=.42;
+ // รั้วไม้เก่าแนวบ้านนา
+ for(let i=0;i<17;i++){
+   const x=27+i*1.55,z=-24;
+   mesh(new THREE.BoxGeometry(.13,1.05,.13),woodDark,x,.02,z);
+   if(i<16){
+     mesh(new THREE.BoxGeometry(1.55,.12,.12),woodLight,x+.77,-.12,z);
+     mesh(new THREE.BoxGeometry(1.55,.12,.12),wood,x+.77,.28,z);
+   }
+ }
+ // ทางดินลูกรังโค้งจากบ้านเข้าคันนา
+ const roadPts=[new THREE.Vector3(36,-.43,-25),new THREE.Vector3(31,-.43,-19),new THREE.Vector3(27,-.43,-11),new THREE.Vector3(24,-.43,-3),new THREE.Vector3(19,-.43,5)];
+ const road=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(roadPts),60,1.7,8,false),
+   new THREE.MeshStandardMaterial({color:0x806044,roughness:1}));
+ road.scale.y=.07;road.position.y=-.4;road.receiveShadow=true;scene.add(road);
+ // ก้อนหินและพุ่มไม้รกตามขอบบ้าน/ทางดิน
+ const bushGeo=new THREE.IcosahedronGeometry(1,1),bushMat=new THREE.MeshStandardMaterial({color:0x426b32,roughness:1,flatShading:true});
+ const bushes=new THREE.InstancedMesh(bushGeo,bushMat,260);
+ const dummyBush=new THREE.Object3D();
+ for(let i=0;i<260;i++){
+   const a=i*2.399,rad=5+(i%19)*.42,x=35+Math.cos(a)*rad,z=-30+Math.sin(a)*rad;
+   dummyBush.position.set(x,-.12+(i%5)*.025,z);
+   dummyBush.scale.set(.45+(i%7)*.09,.35+(i%5)*.07,.5+(i%6)*.08);
+   dummyBush.rotation.set((i%9)*.07,a,0);dummyBush.updateMatrix();bushes.setMatrixAt(i,dummyBush.matrix);
+   bushes.setColorAt(i,new THREE.Color().setHSL(.24+(i%6)*.012,.35,.22+(i%5)*.025));
+ }
+ bushes.castShadow=true;bushes.receiveShadow=true;scene.add(bushes);
+ const stones=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),stone,90);
+ for(let i=0;i<90;i++){
+   const a=i*2.4,r=8+(i%13)*.5;dummyBush.position.set(35+Math.cos(a)*r,-.34,-30+Math.sin(a)*r);
+   dummyBush.scale.set(.22+(i%4)*.1,.12+(i%3)*.05,.2+(i%5)*.06);
+   dummyBush.rotation.set(a,.7*a,0);dummyBush.updateMatrix();stones.setMatrixAt(i,dummyBush.matrix);
+ }
+ stones.castShadow=true;scene.add(stones);
+}
+// เพิ่มหญ้าป่าริมคันนาเป็นหย่อมหนาแน่น โดยไม่บังพื้นที่ไถหลัก
+{
+ const bladeMat=new THREE.MeshStandardMaterial({color:0x557b32,roughness:1,side:THREE.DoubleSide});
+ const bladeGeo=new THREE.ConeGeometry(.11,1.15,4);bladeGeo.translate(0,.52,0);
+ const grass=new THREE.InstancedMesh(bladeGeo,bladeMat,1250),o=new THREE.Object3D();
+ for(let i=0;i<1250;i++){
+   const a=i*2.399,r=30+(i%23)*.27,x=Math.cos(a)*r,z=Math.sin(a)*r;
+   o.position.set(x,-.34,z);o.scale.set(.55+(i%4)*.16,.55+(i%7)*.18,.55+(i%5)*.15);
+   o.rotation.set((i%11)*.08,a,0);o.updateMatrix();grass.setMatrixAt(i,o.matrix);
+   grass.setColorAt(i,new THREE.Color().setHSL(.22+(i%8)*.012,.45,.22+(i%7)*.025));
+ }
+ grass.castShadow=true;scene.add(grass);
+}
 // ทุ่งนารอบแปลง
 const soilTex=noiseTex(3);
 mesh(new THREE.PlaneGeometry(390,390).rotateX(-Math.PI/2),mat(0x77704a,{map:noiseTex(90)}),0,-.56,0).castShadow=false;
